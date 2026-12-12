@@ -77,12 +77,62 @@ function renderReports() {
   const recent = state.reports.slice(0,5);
   $('#recent').innerHTML = recent.length ? recent.map((r,i) => {const e=r.investigation, d=e.decision||{};return `<button class="report-row" data-report="${i}"><span><strong>${escapeHtml(e.event_id)}</strong><small>${escapeHtml(displayDate(r.generated_at))}</small></span><span>${escapeHtml(e.source)}</span><span class="badge">${escapeHtml(d.classification)}</span><span class="review">${d.review_required?'● &nbsp;Required':'—'}</span><span>↗</span></button>`}).join('') : '<p class="subtle" style="padding:20px">No saved investigation reports found.</p>';
   $('#report-list').innerHTML = state.reports.map((r,i) => `<button class="report-item ${state.selected===i?'selected':''}" data-report="${i}"><strong>${escapeHtml(r.investigation.event_id)}</strong><small>${escapeHtml(r.investigation.source)} · ${escapeHtml(displayDate(r.generated_at))}</small></button>`).join('');
-  document.querySelectorAll('[data-report]').forEach(button => button.addEventListener('click', () => {state.selected=Number(button.dataset.report);renderReports();renderDetail();navigate('investigations')}));
+  document.querySelectorAll('[data-report]').forEach(button => button.addEventListener('click', () => {state.selected=Number(button.dataset.report);renderReports();renderDetail();navigate('investigations');if(window.innerWidth <= 900) $('#detail').scrollIntoView({behavior:'smooth',block:'start'})}));
 }
 function renderDetail() {
-  const r=state.reports[state.selected];if(!r)return;const e=r.investigation,d=e.decision||{},ai=e.ai_analysis,ml=e.machine_learning||{};
+  const report = state.reports[state.selected];
+  if (!report) return;
+  const event = report.investigation;
+  const decision = event.decision || {};
+  const ai = event.ai_analysis;
+  const ml = event.machine_learning || {};
+  const validation = event.llm_validation || {};
+  const evidence = Array.isArray(event.evidence) ? event.evidence : [];
+  const evidenceGroups = new Map();
+  for (const item of evidence) {
+    const source = item.source || 'Other';
+    if (!evidenceGroups.has(source)) evidenceGroups.set(source, []);
+    evidenceGroups.get(source).push(item);
+  }
+  const list = values => Array.isArray(values) && values.length
+    ? `<ul class="report-bullets">${values.map(value => `<li>${escapeHtml(value)}</li>`).join('')}</ul>`
+    : '<p class="report-muted">No details recorded.</p>';
+  const endpoint = event.suricata || event.suricata_flow || {};
+  const sourceIp = endpoint.source_ip || endpoint.src_ip;
+  const destinationIp = endpoint.destination_ip || endpoint.dest_ip;
+  const scoreValues = (ml.flows || []).map(flow => Number(flow.positive_class_score)).filter(Number.isFinite);
+  const validationLabel = validation.status || 'not recorded';
+  const generatedDate = displayDate(report.generated_at);
+  const classification = decision.classification || 'unclassified';
+  const capture = event.capture || {};
+  const groups = [...evidenceGroups.entries()].map(([source, items]) => `
+    <details class="evidence-group" ${items.length <= 3 ? 'open' : ''}>
+      <summary><span><strong>${escapeHtml(source)}</strong><small>${items.length} record${items.length === 1 ? '' : 's'}</small></span><span class="group-toggle">View records</span></summary>
+      <div class="evidence-group-body">${items.map(item => `
+        <article class="evidence-record"><div><span class="evidence-id">${escapeHtml(item.id)}</span><p>${escapeHtml(item.summary || 'No summary available.')}</p></div>
+        ${item.record ? `<details class="raw-record"><summary>Original record</summary><pre class="code">${escapeHtml(JSON.stringify(item.record, null, 2))}</pre></details>` : ''}</article>`).join('')}
+      </div>
+    </details>`).join('');
+
   $('#detail').classList.remove('empty');
-  $('#detail').innerHTML=`<div class="eyebrow">INVESTIGATION RECORD</div><h2>${escapeHtml(e.event_id)}</h2><p>${escapeHtml(e.source)} · ${escapeHtml(e.timestamp)}</p><div class="detail-grid"><div><small>CLASSIFICATION</small><strong>${escapeHtml(d.classification)}</strong></div><div><small>ANALYST REVIEW</small><strong>${d.review_required?'Required':'Not required'}</strong></div><div><small>ML ASSESSMENT</small><strong>${escapeHtml(ml.status || ml.classification || 'Unavailable')}</strong></div></div><h3>Decision rationale</h3><p>${escapeHtml((d.reasons||[]).join(' '))}</p><h3>Model assessment</h3><p>${escapeHtml(ml.reason || 'See the full report for model details.')}</p>${ml.flows?.length ? `<p>${escapeHtml(ml.flows_scored)} TCP flows scored. Highest displayed positive-class score: ${escapeHtml(Math.max(...ml.flows.map(f => f.positive_class_score)))}. Scores are experimental and excluded from the decision policy.</p>` : ''}<h3>Supporting evidence</h3>${(e.evidence||[]).map(x=>`<div class="evidence-item"><strong>${escapeHtml(x.source)} · ${escapeHtml(x.id)}</strong><p>${escapeHtml(x.summary)}</p></div>`).join('')}<h3>Local AI analysis</h3><p>${escapeHtml(ai?.incident_summary || 'No accepted AI analysis is available for this report.')}</p><p>${escapeHtml(ai?.uncertainty?.join(' ') || '')}</p><h3>Recommendation</h3><p>${escapeHtml(ai?.recommended_steps?.join(' ') || e.test_evaluation?.explanation || 'Review the source evidence and decision record.')}</p><details><summary>View full report JSON</summary><pre class="code">${escapeHtml(JSON.stringify(r,null,2))}</pre></details>`;
+  $('#detail').innerHTML = `
+    <div class="report-topline"><span class="report-kicker"><span class="report-kicker-dot"></span> INVESTIGATION REPORT</span><div class="report-actions"><button type="button" id="print-report" class="report-action">⎙ &nbsp;Print / Save PDF</button></div></div>
+    <div class="report-heading"><div><h2>${escapeHtml(event.source || 'Security investigation')}</h2><p class="report-identifier">${escapeHtml(event.event_id)} <span>·</span> Generated ${escapeHtml(generatedDate)}</p></div><span class="report-classification ${classification === 'benign' ? 'is-benign' : classification === 'high-risk' ? 'is-high' : ''}">${escapeHtml(classification)}</span></div>
+    <div class="report-summary"><div class="report-summary-label">${ai?.incident_summary ? 'AI-GENERATED SUMMARY · VERIFY AGAINST EVIDENCE' : 'INVESTIGATION SUMMARY'}</div><p>${escapeHtml(ai?.incident_summary || event.test_evaluation?.explanation || 'Review the recorded evidence and policy decision for this investigation.')}</p><div class="report-summary-foot"><span><i></i>${decision.review_required ? 'Analyst review required' : 'Review not required by policy'}</span><span>${escapeHtml(validation.model || 'Local AI')} · ${escapeHtml(validationLabel)}</span></div></div>
+    <div class="report-facts"><div><span>RECORD TIMESTAMP</span><strong>${escapeHtml(displayDate(event.timestamp))}</strong></div><div><span>SOURCE</span><strong>${escapeHtml(sourceIp || 'Not specified')}</strong></div><div><span>DESTINATION</span><strong>${escapeHtml(destinationIp || 'Not specified')}</strong></div><div><span>EVIDENCE</span><strong>${evidence.length} records</strong></div></div>
+    <div class="report-columns"><div class="report-main">
+      <section class="report-section"><div class="report-section-heading"><div><span class="report-section-label">DECISION</span><h3>Why this was flagged</h3></div><span class="report-icon">⌁</span></div>${list(decision.reasons)}</section>
+      <section class="report-section"><div class="report-section-heading"><div><span class="report-section-label">EVIDENCE</span><h3>Supporting records</h3><p class="report-intro">Expand a source to trace the finding to its records.</p></div><span class="report-count">${evidence.length}</span></div>${groups || '<p class="report-muted">No evidence records were included.</p>'}</section>
+      <section class="report-section"><div class="report-section-heading"><div><span class="report-section-label">LOCAL AI</span><h3>Analysis and uncertainty</h3></div><span class="report-icon">✳</span></div><p class="report-intro">${escapeHtml(ai?.incident_summary ? 'The model generated the following observations. Review them against the source evidence.' : 'No accepted AI analysis was recorded for this report.')}</p>${ai?.observations?.length ? `<h4>Observations</h4>${list(ai.observations)}` : ''}${ai?.possible_explanations?.length ? `<h4>Possible explanations</h4>${list(ai.possible_explanations)}` : ''}${ai?.uncertainty?.length ? `<h4>Uncertainty</h4>${list(ai.uncertainty)}` : ''}</section>
+      <section class="report-section"><div class="report-section-heading"><div><span class="report-section-label">NEXT STEPS</span><h3>Recommended review</h3></div><span class="report-icon">↗</span></div>${ai?.recommended_steps?.length ? list(ai.recommended_steps) : `<p>${escapeHtml(event.test_evaluation?.explanation || 'Review the original evidence and policy decision.')}</p>`}</section>
+    </div><aside class="report-aside">
+      <section class="report-side-card"><span class="report-section-label">MODEL ASSESSMENT</span><h3>${escapeHtml(ml.status || ml.classification || 'Unavailable')}</h3><p>${escapeHtml(ml.reason || 'See the original report for model details.')}</p>${scoreValues.length ? `<div class="score-line"><span>Flows scored</span><strong>${escapeHtml(ml.flows_scored)}</strong></div><div class="score-line"><span>Highest score</span><strong>${escapeHtml(Math.max(...scoreValues))}</strong></div><p class="report-disclaimer">Experimental scores are excluded from policy decisions.</p>` : ''}</section>
+      <section class="report-side-card"><span class="report-section-label">REPORT DETAILS</span><div class="side-fact"><span>Review route</span><strong>${escapeHtml(decision.route || 'Not recorded')}</strong></div><div class="side-fact"><span>AI validation</span><strong>${escapeHtml(validationLabel)}</strong></div><div class="side-fact"><span>Firewall change</span><strong>${decision.firewall_change_permitted === false ? 'Not permitted' : 'Not recorded'}</strong></div>${capture.sha256 ? `<div class="side-fact"><span>Capture SHA-256</span><code>${escapeHtml(capture.sha256)}</code></div>` : ''}</section>
+      ${event.limitations?.length ? `<section class="report-side-card report-limitations"><span class="report-section-label">LIMITATIONS</span>${list(event.limitations)}</section>` : ''}
+    </aside></div>
+    <details class="report-raw"><summary>View full report JSON</summary><pre class="code">${escapeHtml(JSON.stringify(report,null,2))}</pre></details>
+    <div class="report-end"><span>LOCAL SECURITY INVESTIGATION</span><span>${escapeHtml(event.event_id)}</span></div>`;
+  $('#print-report').addEventListener('click', () => window.print());
 }
 function renderModel(data){const doc=Array.isArray(data)?data[0]:data,e=doc?.evaluation;if(!e){$('#model-content').innerHTML='<div class="model-panel">Evaluation unavailable.</div>';return}$('#model-content').innerHTML=`<div class="model-panel"><div class="eyebrow">HELD-OUT FLOW SAMPLES</div><h2>Random Forest findings</h2><p>${escapeHtml(e.evaluation_scope)}. These selected examples show how predictions compare with dataset labels.</p><table class="model-table"><thead><tr><th>EVENT</th><th>EXPECTED</th><th>PREDICTED</th><th>SCORE</th><th>RESULT</th></tr></thead><tbody>${e.findings.map(f=>`<tr><td>${escapeHtml(f.event_id)}</td><td>${escapeHtml(f.expected_label)}</td><td>${escapeHtml(f.predicted_label)}</td><td>${escapeHtml(f.anomaly_score)}</td><td>${escapeHtml(f.evaluation)}</td></tr>`).join('')}</tbody></table><p>These three cases were selected for demonstration and do not represent overall model performance.</p></div>`}
 async function load(){try{const [health,reports,model]=await Promise.all([fetch('/health'),fetch('/reports'),fetch('/model-evaluation')]);if(!health.ok||!reports.ok||!model.ok)throw Error('The API could not load all dashboard data.');const h=await health.json();state.reports=(await reports.json()).reports;renderReports();renderDetail();renderModel(await model.json());$('#health').innerHTML='<i></i> API online';$('#error').hidden=true}catch(error){$('#health').textContent='API unavailable';$('#error').hidden=false;$('#error').textContent=error.message}}

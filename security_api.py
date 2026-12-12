@@ -477,11 +477,17 @@ def prepare_import(submission: EvidenceSubmission, *, allow_empty_zeek=False):
                            "zeek_ids": [z["uid"] for z in matches]})
     for index, flow in enumerate((r for r in suricata if r.get("event_type") == "flow"), 1):
         evidence.append({"id": f"suricata-flow-{index}", "source": "suricata.flow",
-                         "summary": f"{flow.get('src_ip', '?')} → {flow.get('dest_ip', '?')} ({flow.get('proto', '?')})",
+                         "summary": (f"{flow.get('src_ip', '?')} → {flow.get('dest_ip', '?')} "
+                                     f"({flow.get('proto', '?')}); originator packets: "
+                                     f"{flow.get('flow', {}).get('pkts_toserver', 'unknown')}; responder packets: "
+                                     f"{flow.get('flow', {}).get('pkts_toclient', 'unknown')}"),
                          "record": flow})
     for connection in zeek:
         evidence.append({"id": str(connection["uid"]), "source": "zeek.conn",
-                         "summary": f"{connection.get('id.orig_h')} → {connection.get('id.resp_h')} ({connection.get('proto')})",
+                         "summary": (f"{connection.get('id.orig_h')} → {connection.get('id.resp_h')} "
+                                     f"({connection.get('proto')}); state: {connection.get('conn_state', 'unknown')}; "
+                                     f"originator packets: {connection.get('orig_pkts', 'unknown')}; "
+                                     f"responder packets: {connection.get('resp_pkts', 'unknown')}"),
                          "record": connection})
 
     submission_id = str(uuid4())
@@ -572,6 +578,10 @@ def run_pcap_investigation(submission: PcapSubmission):
                                                          zeek_log=zeek_log)
     investigation = prepare_import(evidence_input, allow_empty_zeek=True)
     investigation["machine_learning"] = assessment
+    investigation["analysis_provenance"] = {
+        "input_type": "pcap", "suricata_completed": True, "zeek_completed": True,
+        "suricata_rule_scope": "three project lab rules"
+    }
     capture_dir = reports_directory / "captures"
     capture_dir.mkdir(parents=True, exist_ok=True)
     capture_name = f"{investigation['event_id']}.pcap"

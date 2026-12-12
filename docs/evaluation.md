@@ -8,7 +8,9 @@ The ML compatibility check withheld a score because the checked CIC source datas
 
 ## Benign and policy tests
 
-The benign ICMP capture yielded zero Suricata alerts and one correlated Zeek connection. Each tool reported 75 packets in each direction. The expected lab result was benign. The policy returned suspicious and required review because no eligible low ML score was available. This is a false positive relative to the documented expectation.
+The benign ICMP capture yielded zero Suricata alerts and one correlated Zeek connection. Each tool reported 75 packets in each direction. The expected lab result was benign. The earlier policy returned suspicious and required review, a false positive relative to that expectation. After the policy update, the same PCAP was recorded as `no_detection_observed` and `record_only`, with no review-table entry. This means the configured lab rules produced no detection and the flow evidence matched; it does not establish that the traffic is benign. Missing or conflicting evidence, a protected IP, an alert, or invalid AI output continues to require review.
+
+The updated SYN-burst run remained suspicious and created a pending review entry. The model generated experimental scores for 100 of 200 TCP streams. The report's deterministic ML summary identifies those scores as experimental and excluded from the decision policy. Feature compatibility has not been validated.
 
 A synthetic test changed the flow destination to the protected address 192.168.1.200. The policy identified the endpoint and required review. Zeek evidence was unchanged, so this test covers the address check only.
 

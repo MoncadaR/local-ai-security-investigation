@@ -32,7 +32,7 @@ document.querySelector('#pcap-form').addEventListener('submit', async event => {
     form.reset(); await load();
     const index = state.reports.findIndex(report => report.report_id === result.report_id);
     if (index >= 0) { state.selected=index; renderReports(); renderDetail(); navigate('investigations'); }
-    status.textContent = 'Investigation and review queue entry saved.';
+    status.textContent = result.review_required ? 'Investigation saved and added to the review queue.' : 'Investigation saved. No review is required by the current policy.';
   } catch(error) { status.textContent = error.message; }
   finally { button.disabled = false; }
 });
@@ -75,7 +75,7 @@ function renderReports() {
   $('#count').textContent = String(state.reports.length).padStart(2,'0');
   $('#review-count').textContent = String(state.reports.filter(r => r.investigation.decision?.review_required).length).padStart(2,'0');
   const recent = state.reports.slice(0,5);
-  $('#recent').innerHTML = recent.length ? recent.map((r,i) => {const e=r.investigation, d=e.decision||{};return `<button class="report-row" data-report="${i}"><span><strong>${escapeHtml(e.event_id)}</strong><small>${escapeHtml(displayDate(r.generated_at))}</small></span><span>${escapeHtml(e.source)}</span><span class="badge">${escapeHtml(d.classification)}</span><span class="review">${d.review_required?'● &nbsp;Required':'—'}</span><span>↗</span></button>`}).join('') : '<p class="subtle" style="padding:20px">No saved investigation reports found.</p>';
+  $('#recent').innerHTML = recent.length ? recent.map((r,i) => {const e=r.investigation, d=e.decision||{}, label=String(d.classification || 'unclassified').replaceAll('_',' ');return `<button class="report-row" data-report="${i}"><span><strong>${escapeHtml(e.event_id)}</strong><small>${escapeHtml(displayDate(r.generated_at))}</small></span><span>${escapeHtml(e.source)}</span><span class="badge ${d.classification === 'no_detection_observed' ? 'badge-clear' : ''}">${escapeHtml(label)}</span><span class="review">${d.review_required?'● &nbsp;Required':'Not required'}</span><span>↗</span></button>`}).join('') : '<p class="subtle" style="padding:20px">No saved investigation reports found.</p>';
   $('#report-list').innerHTML = state.reports.map((r,i) => `<button class="report-item ${state.selected===i?'selected':''}" data-report="${i}"><strong>${escapeHtml(r.investigation.event_id)}</strong><small>${escapeHtml(r.investigation.source)} · ${escapeHtml(displayDate(r.generated_at))}</small></button>`).join('');
   document.querySelectorAll('[data-report]').forEach(button => button.addEventListener('click', () => {state.selected=Number(button.dataset.report);renderReports();renderDetail();navigate('investigations');if(window.innerWidth <= 900) $('#detail').scrollIntoView({behavior:'smooth',block:'start'})}));
 }
@@ -97,13 +97,14 @@ function renderDetail() {
   const list = values => Array.isArray(values) && values.length
     ? `<ul class="report-bullets">${values.map(value => `<li>${escapeHtml(value)}</li>`).join('')}</ul>`
     : '<p class="report-muted">No details recorded.</p>';
-  const endpoint = event.suricata || event.suricata_flow || {};
+  const endpoint = event.suricata || event.suricata_flow || evidence.find(item => item.source === 'suricata.flow')?.record || {};
   const sourceIp = endpoint.source_ip || endpoint.src_ip;
   const destinationIp = endpoint.destination_ip || endpoint.dest_ip;
   const scoreValues = (ml.flows || []).map(flow => Number(flow.positive_class_score)).filter(Number.isFinite);
   const validationLabel = validation.status || 'not recorded';
   const generatedDate = displayDate(report.generated_at);
   const classification = decision.classification || 'unclassified';
+  const classificationLabel = classification.replaceAll('_', ' ');
   const capture = event.capture || {};
   const groups = [...evidenceGroups.entries()].map(([source, items]) => `
     <details class="evidence-group" ${items.length <= 3 ? 'open' : ''}>
@@ -117,8 +118,8 @@ function renderDetail() {
   $('#detail').classList.remove('empty');
   $('#detail').innerHTML = `
     <div class="report-topline"><span class="report-kicker"><span class="report-kicker-dot"></span> INVESTIGATION REPORT</span><div class="report-actions"><button type="button" id="print-report" class="report-action">⎙ &nbsp;Print / Save PDF</button></div></div>
-    <div class="report-heading"><div><h2>${escapeHtml(event.source || 'Security investigation')}</h2><p class="report-identifier">${escapeHtml(event.event_id)} <span>·</span> Generated ${escapeHtml(generatedDate)}</p></div><span class="report-classification ${classification === 'benign' ? 'is-benign' : classification === 'high-risk' ? 'is-high' : ''}">${escapeHtml(classification)}</span></div>
-    <div class="report-summary"><div class="report-summary-label">${ai?.incident_summary ? 'AI-GENERATED SUMMARY · VERIFY AGAINST EVIDENCE' : 'INVESTIGATION SUMMARY'}</div><p>${escapeHtml(ai?.incident_summary || event.test_evaluation?.explanation || 'Review the recorded evidence and policy decision for this investigation.')}</p><div class="report-summary-foot"><span><i></i>${decision.review_required ? 'Analyst review required' : 'Review not required by policy'}</span><span>${escapeHtml(validation.model || 'Local AI')} · ${escapeHtml(validationLabel)}</span></div></div>
+    <div class="report-heading"><div><h2>${escapeHtml(event.source || 'Security investigation')}</h2><p class="report-identifier">${escapeHtml(event.event_id)} <span>·</span> Generated ${escapeHtml(generatedDate)}</p></div><span class="report-classification ${classification === 'benign' || classification === 'no_detection_observed' ? 'is-benign' : classification === 'high-risk' ? 'is-high' : ''}">${escapeHtml(classificationLabel)}</span></div>
+    <div class="report-summary"><div class="report-summary-label">${ai?.incident_summary && validation.summary_origin !== 'policy' ? 'AI-GENERATED SUMMARY · VERIFY AGAINST EVIDENCE' : 'INVESTIGATION SUMMARY · VERIFY AGAINST EVIDENCE'}</div><p>${escapeHtml(ai?.incident_summary || event.test_evaluation?.explanation || 'Review the recorded evidence and policy decision for this investigation.')}</p><div class="report-summary-foot"><span><i></i>${decision.review_required ? 'Analyst review required' : 'Review not required by policy'}</span><span>${escapeHtml(validation.model || 'Local AI')} · ${escapeHtml(validationLabel)}</span></div></div>
     <div class="report-facts"><div><span>RECORD TIMESTAMP</span><strong>${escapeHtml(displayDate(event.timestamp))}</strong></div><div><span>SOURCE</span><strong>${escapeHtml(sourceIp || 'Not specified')}</strong></div><div><span>DESTINATION</span><strong>${escapeHtml(destinationIp || 'Not specified')}</strong></div><div><span>EVIDENCE</span><strong>${evidence.length} records</strong></div></div>
     <div class="report-columns"><div class="report-main">
       <section class="report-section"><div class="report-section-heading"><div><span class="report-section-label">DECISION</span><h3>Why this was flagged</h3></div><span class="report-icon">⌁</span></div>${list(decision.reasons)}</section>
@@ -126,7 +127,7 @@ function renderDetail() {
       <section class="report-section"><div class="report-section-heading"><div><span class="report-section-label">LOCAL AI</span><h3>Analysis and uncertainty</h3></div><span class="report-icon">✳</span></div><p class="report-intro">${escapeHtml(ai?.incident_summary ? 'The model generated the following observations. Review them against the source evidence.' : 'No accepted AI analysis was recorded for this report.')}</p>${ai?.observations?.length ? `<h4>Observations</h4>${list(ai.observations)}` : ''}${ai?.possible_explanations?.length ? `<h4>Possible explanations</h4>${list(ai.possible_explanations)}` : ''}${ai?.uncertainty?.length ? `<h4>Uncertainty</h4>${list(ai.uncertainty)}` : ''}</section>
       <section class="report-section"><div class="report-section-heading"><div><span class="report-section-label">NEXT STEPS</span><h3>Recommended review</h3></div><span class="report-icon">↗</span></div>${ai?.recommended_steps?.length ? list(ai.recommended_steps) : `<p>${escapeHtml(event.test_evaluation?.explanation || 'Review the original evidence and policy decision.')}</p>`}</section>
     </div><aside class="report-aside">
-      <section class="report-side-card"><span class="report-section-label">MODEL ASSESSMENT</span><h3>${escapeHtml(ml.status || ml.classification || 'Unavailable')}</h3><p>${escapeHtml(ml.reason || 'See the original report for model details.')}</p>${scoreValues.length ? `<div class="score-line"><span>Flows scored</span><strong>${escapeHtml(ml.flows_scored)}</strong></div><div class="score-line"><span>Highest score</span><strong>${escapeHtml(Math.max(...scoreValues))}</strong></div><p class="report-disclaimer">Experimental scores are excluded from policy decisions.</p>` : ''}</section>
+      <section class="report-side-card"><span class="report-section-label">MODEL ASSESSMENT</span><h3>${escapeHtml(ml.status || ml.classification || 'Unavailable')}</h3><p>${escapeHtml(event.machine_learning_summary || ml.reason || 'See the original report for model details.')}</p>${scoreValues.length ? `<div class="score-line"><span>Flows scored</span><strong>${escapeHtml(ml.flows_scored)}</strong></div><div class="score-line"><span>Highest score</span><strong>${escapeHtml(Math.max(...scoreValues))}</strong></div><p class="report-disclaimer">Experimental scores are excluded from policy decisions.</p>` : ''}</section>
       <section class="report-side-card"><span class="report-section-label">REPORT DETAILS</span><div class="side-fact"><span>Review route</span><strong>${escapeHtml(decision.route || 'Not recorded')}</strong></div><div class="side-fact"><span>AI validation</span><strong>${escapeHtml(validationLabel)}</strong></div><div class="side-fact"><span>Firewall change</span><strong>${decision.firewall_change_permitted === false ? 'Not permitted' : 'Not recorded'}</strong></div>${capture.sha256 ? `<div class="side-fact"><span>Capture SHA-256</span><code>${escapeHtml(capture.sha256)}</code></div>` : ''}</section>
       ${event.limitations?.length ? `<section class="report-side-card report-limitations"><span class="report-section-label">LIMITATIONS</span>${list(event.limitations)}</section>` : ''}
     </aside></div>

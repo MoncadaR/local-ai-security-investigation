@@ -66,12 +66,12 @@ flowchart TD
 | Test | Observed result |
 |---|---|
 | TCP SYN burst | 200 SYN packets in 0.199 seconds, Suricata alert and matching Zeek connection |
-| Benign ICMP | Zero alerts and a correlated Zeek flow, classified suspicious by policy |
+| Benign ICMP | Zero alerts and a correlated Zeek flow, recorded as no detection observed |
 | Protected IP | Synthetic protected destination detected and routed to review |
 | AI validation | Unsupported recommendation and evidence ID rejected |
 | ML examples | One true positive, one false positive and one true negative |
 
-The SYN-burst investigation did not receive an ML prediction. The benign ICMP classification is a false positive relative to the documented test expectation. See [Test Evaluation](docs/evaluation.md) for details and limitations.
+The original SYN-burst investigation did not receive an ML prediction. In the newer PCAP workflow, experimental scores are generated for TCP flows but are not used in policy. The previous policy classified the benign ICMP example as suspicious; the updated policy records no detection observed for this test. See [Test Evaluation](docs/evaluation.md) for details and limitations.
 
 ---
 

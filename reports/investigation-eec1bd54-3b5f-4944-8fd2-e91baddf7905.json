@@ -1,0 +1,109 @@
+{
+    "report_id": "eec1bd54-3b5f-4944-8fd2-e91baddf7905",
+    "report_title": "Local AI Security Investigation Report",
+    "generated_at": "2026-12-12T05:45:38.758659+00:00",
+    "investigation": {
+        "event_id": "FLOW-694665277939481",
+        "timestamp": "2017-12-06T08:54:42.620491-0800",
+        "source": "benign-ping.pcap",
+        "suricata_flow": {
+            "timestamp": "2017-12-06T08:54:42.620491-0800",
+            "flow_id": 694665277939481,
+            "event_type": "flow",
+            "src_ip": "192.168.1.6",
+            "dest_ip": "192.168.1.13",
+            "proto": "ICMP",
+            "icmp_type": 8,
+            "icmp_code": 0,
+            "response_icmp_type": 0,
+            "response_icmp_code": 0,
+            "flow": {
+                "pkts_toserver": 75,
+                "pkts_toclient": 75,
+                "bytes_toserver": 7350,
+                "bytes_toclient": 7350,
+                "start": "2017-12-06T08:54:42.620491-0800",
+                "end": "2017-12-06T08:55:56.623199-0800",
+                "age": 74,
+                "state": "established",
+                "reason": "shutdown",
+                "alerted": false
+            }
+        },
+        "suricata_alert_count": 0,
+        "zeek": [
+            {
+                "ts": 1512579282.620491,
+                "uid": "CBHqdI1OIje35QgJS",
+                "id.orig_h": "192.168.1.6",
+                "id.orig_p": 8,
+                "id.resp_h": "192.168.1.13",
+                "id.resp_p": 0,
+                "proto": "icmp",
+                "duration": 74.00270795822144,
+                "orig_bytes": 4200,
+                "resp_bytes": 4200,
+                "conn_state": "OTH",
+                "local_orig": true,
+                "local_resp": true,
+                "missed_bytes": 0,
+                "orig_pkts": 75,
+                "orig_ip_bytes": 6300,
+                "resp_pkts": 75,
+                "resp_ip_bytes": 6300,
+                "ip_proto": 1
+            }
+        ],
+        "correlation": {
+            "matching_connections": 1,
+            "verified": true
+        },
+        "no_alert_verified": true,
+        "machine_learning": {
+            "eligible_for_decision": false,
+            "anomaly_score": null,
+            "status": "not_assessed",
+            "reason": "The ICMP flow has not been evaluated by the model."
+        },
+        "anomaly_score": null,
+        "evidence": [
+            {
+                "id": "suricata-flow-694665277939481",
+                "source": "suricata.flow",
+                "summary": "ICMP flow with 75 forward packets and 75 response packets. Suricata alerts: 0"
+            },
+            {
+                "id": "CBHqdI1OIje35QgJS",
+                "source": "zeek.conn",
+                "summary": "ICMP connection with 75 originator packets and 75 responder packets."
+            }
+        ],
+        "decision": {
+            "classification": "suspicious",
+            "reasons": [
+                "Matching Zeek connection verified.",
+                "ML score unavailable or outside model coverage."
+            ],
+            "supporting_evidence_ids": [
+                "suricata-flow-694665277939481",
+                "CBHqdI1OIje35QgJS"
+            ],
+            "protected_endpoint": false,
+            "ml_used_in_decision": false,
+            "review_required": true,
+            "route": "analyst_review",
+            "firewall_change_permitted": false
+        },
+        "test_evaluation": {
+            "expected_classification": "benign",
+            "actual_classification": "suspicious",
+            "result": "does_not_match_expected",
+            "explanation": "The test capture is documented as benign. The current policy requires an eligible low ML score for a benign classification, and this ICMP flow was not assessed."
+        },
+        "llm_validation": {
+            "status": "not_run",
+            "reason": "Decision-policy test"
+        },
+        "ai_analysis": null
+    }
+}

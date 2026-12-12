@@ -1,0 +1,1 @@
+{"ts":1512579282.620491,"uid":"CBHqdI1OIje35QgJS","id.orig_h":"192.168.1.6","id.orig_p":8,"id.resp_h":"192.168.1.13","id.resp_p":0,"proto":"icmp","duration":74.00270795822144,"orig_bytes":4200,"resp_bytes":4200,"conn_state":"OTH","local_orig":true,"local_resp":true,"missed_bytes":0,"orig_pkts":75,"orig_ip_bytes":6300,"resp_pkts":75,"resp_ip_bytes":6300,"ip_proto":1}

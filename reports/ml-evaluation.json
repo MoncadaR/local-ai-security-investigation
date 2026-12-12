@@ -1,0 +1,110 @@
+[
+  {
+    "report_type": "ml_evaluation",
+    "generated_at": "2026-12-12T05:24:34.901Z",
+    "evaluation": {
+      "evaluation_timestamp": "2026-12-11T08:09:21.297Z",
+      "dataset": "CIC-IDS2017",
+      "model": "Random Forest",
+      "evaluation_scope": "Three selected held-out test cases",
+      "total_cases": 3,
+      "confusion_matrix": {
+        "true_positives": 1,
+        "true_negatives": 1,
+        "false_positives": 1,
+        "false_negatives": 0
+      },
+      "metrics": {
+        "accuracy": 0.6667,
+        "precision": 0.5,
+        "recall": 1,
+        "f1_score": 0.6667,
+        "false_positive_rate": 0.5
+      },
+      "findings": [
+        {
+          "event_id": "CIC-104980",
+          "expected_label": "DDoS",
+          "predicted_label": "DDoS",
+          "anomaly_score": 1,
+          "evaluation": "True Positive",
+          "interpretation": "The model correctly identified malicious traffic.",
+          "features": {
+            "Flow Duration": 3062447,
+            "Total Fwd Packets": 5,
+            "Total Backward Packets": 0,
+            "Packet Length Mean": 6,
+            "Packet Length Std": 0
+          }
+        },
+        {
+          "event_id": "CIC-164691",
+          "expected_label": "benign",
+          "predicted_label": "DDoS",
+          "anomaly_score": 0.8865,
+          "evaluation": "False Positive",
+          "interpretation": "Benign traffic was incorrectly classified as DDoS. Additional evidence and human review are required.",
+          "features": {
+            "Flow Duration": 2167088,
+            "Total Fwd Packets": 3,
+            "Total Backward Packets": 0,
+            "Packet Length Mean": 6,
+            "Packet Length Std": 0
+          }
+        },
+        {
+          "event_id": "CIC-129776",
+          "expected_label": "benign",
+          "predicted_label": "benign",
+          "anomaly_score": 0.0001,
+          "evaluation": "True Negative",
+          "interpretation": "The model correctly identified benign traffic.",
+          "features": {
+            "Flow Duration": 2760337,
+            "Total Fwd Packets": 1,
+            "Total Backward Packets": 5,
+            "Packet Length Mean": 6,
+            "Packet Length Std": 0
+          }
+        }
+      ]
+    },
+    "ai_review": {
+      "model": "qwen2.5:3b",
+      "content": {
+        "evaluation_summary": "The Random Forest model achieved an accuracy of 66.67% with a precision of 50%, a recall of 100%, and a F1 score of 66.67%. The model correctly identified one true positive (DDoS attack) and one true negative (benign traffic), but incorrectly classified one benign traffic as a DDoS attack (false positive). The features used for this model include Flow Duration, Total Fwd Packets, Total Backward Packets, Packet Length Mean, and Packet Length Std. High anomaly scores can be incorrect due to the model's sensitivity to these features. The limitations of these features include their potential to be influenced by various network conditions and protocols. The three selected cases cannot fully establish the model's overall performance, and additional human investigation is recommended. Realistic model improvements could include feature engineering, model retraining with more recent data, and possibly incorporating additional network flow features.",
+        "findings_review": [
+          {
+            "event_id": "CIC-104980",
+            "analysis": "True Positive",
+            "supporting_evidence": "The model correctly identified a DDoS attack with a high anomaly score, indicating that the features (Flow Duration, Total Fwd Packets, Total Backward Packets, Packet Length Mean, Packet Length Std) were indicative of DDoS traffic.",
+            "recommended_action": "No automatic changes, but further investigation into the DDoS attack's characteristics is recommended."
+          },
+          {
+            "event_id": "CIC-164691",
+            "analysis": "False Positive",
+            "supporting_evidence": "The model incorrectly classified benign traffic as a DDoS attack, which is concerning. Further investigation is needed to understand why this occurred.",
+            "recommended_action": "Human review of the traffic is recommended to confirm the classification and identify any anomalies or misconfigurations."
+          },
+          {
+            "event_id": "CIC-129776",
+            "analysis": "True Negative",
+            "supporting_evidence": "The model correctly identified benign traffic, which is expected and important for maintaining a low false positive rate.",
+            "recommended_action": "No additional action required, but the model's performance should be monitored for this type of traffic."
+          }
+        ],
+        "false_positive_analysis": "The false positive event (CIC-164691) had a high anomaly score, suggesting that the model may be overly sensitive to the selected features. This could be due to the specific characteristics of the DDoS attack or the presence of anomalies in the benign traffic that the model misclassified.",
+        "limitations": [
+          "The model's performance may be limited by the selected features, which are based on historical data and may not capture all aspects of modern network traffic.",
+          "The model's sensitivity to anomalies in the data could lead to false positives, especially if the anomalies are not well-documented in the training data.",
+          "The model's performance may vary across different types of network traffic and attack vectors, which is why additional human review is recommended."
+        ],
+        "improvements": [
+          "Consider incorporating additional network flow features that may better capture the characteristics of modern network traffic.",
+          "Retrain the model with more recent data to ensure it is up-to-date with current network behaviors.",
+          "Implement a threshold-based approach to reduce false positives, where traffic above a certain anomaly score is flagged for human review."
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,3 @@
+alert tcp any any -> any any (msg:"LAB FTP bounce attempt"; ftpbounce; classtype:attempted-recon; sid:1000101; rev:1;)
+alert dnp3 any any -> any any (msg:"LAB DNP3 request flood"; flow:to_server,established; dnp3_func:3; threshold:type both, track by_src, count 30, seconds 1; classtype:attempted-dos; sid:1000102; rev:1;)
+alert tcp any any -> any 443 (msg:"LAB TCP SYN burst to destination port 443"; flow:to_server,stateless; flags:S; threshold:type both, track by_src, count 100, seconds 1; classtype:attempted-dos; sid:1000103; rev:1;)

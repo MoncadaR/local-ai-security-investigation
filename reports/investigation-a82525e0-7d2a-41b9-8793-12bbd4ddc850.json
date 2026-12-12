@@ -1,0 +1,162 @@
+{
+    "report_id": "a82525e0-7d2a-41b9-8793-12bbd4ddc850",
+    "report_title": "Local AI Security Investigation Report",
+    "generated_at": "2026-12-11T08:06:55.726543+00:00",
+    "investigation": {
+        "event_id": "IDS-205850815524371",
+        "timestamp": "2023-11-14T14:13:20.179000-0800",
+        "source": "tcp-syn-burst.pcap",
+        "suricata": {
+            "signature_id": 1000103,
+            "signature": "LAB TCP SYN burst to destination port 443",
+            "severity": 2,
+            "source_ip": "192.0.2.10",
+            "destination_ip": "198.51.100.5",
+            "source_port": 40179,
+            "destination_port": 443,
+            "packet_number": 180
+        },
+        "zeek": [
+            {
+                "ts": 1700000000.179,
+                "uid": "CvDICI1kfupNRomlOb",
+                "id.orig_h": "192.0.2.10",
+                "id.orig_p": 40179,
+                "id.resp_h": "198.51.100.5",
+                "id.resp_p": 443,
+                "proto": "tcp",
+                "conn_state": "S0",
+                "local_orig": true,
+                "local_resp": true,
+                "missed_bytes": 0,
+                "history": "S",
+                "orig_pkts": 1,
+                "orig_ip_bytes": 40,
+                "resp_pkts": 0,
+                "resp_ip_bytes": 0,
+                "ip_proto": 6
+            }
+        ],
+        "correlation": {
+            "matching_connections": 1,
+            "verified": true
+        },
+        "evidence": [
+            {
+                "id": "suricata-1000103-180",
+                "source": "suricata",
+                "summary": "LAB TCP SYN burst to destination port 443",
+                "severity": 2
+            },
+            {
+                "id": "CvDICI1kfupNRomlOb",
+                "source": "zeek.conn",
+                "summary": "Connection state: S0, Originator packets: 1, Responder packets: 0"
+            },
+            {
+                "id": "pcap-IDS-205850815524371",
+                "source": "tshark",
+                "summary": "200 SYN packets across 200 source ports in 0.199 seconds",
+                "packets_per_second": 1005.03,
+                "syn_percentage": 100
+            },
+            {
+                "id": "ml-IDS-205850815524371",
+                "source": "machine_learning",
+                "status": "outside_training_coverage",
+                "summary": "Single-packet unidirectional flow. No equivalent packet-count pattern was found in the training source dataset.",
+                "eligible_for_decision": false
+            }
+        ],
+        "traffic_analysis": {
+            "source": "tcp-syn-burst.pcap",
+            "total_packets": 200,
+            "duration_seconds": 0.199,
+            "unique_source_ips": 1,
+            "unique_destination_ips": 1,
+            "unique_source_ports": 200,
+            "destination_ports": [
+                "443"
+            ],
+            "syn_packets": 200,
+            "syn_percentage": 100,
+            "packets_per_second": 1005.03
+        },
+        "machine_learning": {
+            "event_id": "IDS-205850815524371",
+            "model": "Random Forest",
+            "training_dataset": "CIC-IDS2017",
+            "zeek_uid": "CvDICI1kfupNRomlOb",
+            "forward_packets": 1,
+            "backward_packets": 0,
+            "anomaly_score": null,
+            "classification": null,
+            "eligible_for_decision": false,
+            "status": "outside_training_coverage",
+            "reason": "Single-packet unidirectional flow. No equivalent packet-count pattern was found in the training source dataset.",
+            "recommendation": "Review Suricata, Zeek and packet-level evidence. Additional traffic is required for a supported ML assessment."
+        },
+        "anomaly_score": null,
+        "decision": {
+            "classification": "suspicious",
+            "reasons": [
+                "Suricata detection rule matched.",
+                "Matching Zeek connection verified.",
+                "Packet analysis confirms concentrated SYN activity.",
+                "ML score unavailable or outside model coverage."
+            ],
+            "supporting_evidence_ids": [
+                "suricata-1000103-180",
+                "CvDICI1kfupNRomlOb",
+                "pcap-IDS-205850815524371"
+            ],
+            "protected_endpoint": false,
+            "ml_used_in_decision": false,
+            "review_required": true,
+            "route": "analyst_review",
+            "firewall_change_permitted": false
+        },
+        "llm_validation": {
+            "model": "qwen2.5:3b",
+            "status": "accepted",
+            "recommendation": "analyst_review",
+            "rejection_reasons": []
+        },
+        "ai_analysis": {
+            "incident_summary": "The investigation evidence indicates a SYN burst to destination port 443, which was detected by Suricata and verified by Zeek. The packet analysis confirms a concentrated SYN activity, and the ML model did not provide a score due to the single-packet unidirectional flow being outside the training coverage.",
+            "observations": [
+                "Suricata detection: LAB TCP SYN burst to destination port 443",
+                "Zeek S0 connection attempt with no observed reply",
+                "Packet capture measurements: 200 SYN packets across 200 source ports in 0.199 seconds",
+                "ML score unavailable or outside model coverage"
+            ],
+            "possible_explanations": [
+                "The observed SYN packets could be part of a legitimate connection attempt, possibly a web server or service probe.",
+                "The lack of a reply could be due to the service being down, a firewall blocking the connection, or a legitimate user's network configuration.",
+                "The single-packet unidirectional flow is outside the training dataset, which could be due to a unique or rare pattern not captured in the training data."
+            ],
+            "machine_learning_interpretation": "The ML model did not provide a score because the observed pattern (single-packet unidirectional flow) was not found in the training dataset. This suggests that the model is not designed to handle such a specific scenario.",
+            "uncertainty": [
+                "The single-packet unidirectional flow could be a benign anomaly, such as a legitimate connection attempt that did not receive a reply.",
+                "The lack of a reply could be due to a legitimate service being down or a firewall blocking the connection.",
+                "The packet analysis does not provide enough context to definitively classify the traffic as malicious."
+            ],
+            "recommendation": "analyst_review",
+            "recommended_steps": [
+                "Review the Suricata and Zeek logs for additional context.",
+                "Check the service status and network configurations to verify if the observed traffic is legitimate.",
+                "Consider expanding the packet capture to include more data points to potentially train a more comprehensive ML model."
+            ],
+            "evidence_ids": [
+                "suricata-1000103-180",
+                "CvDICI1kfupNRomlOb",
+                "pcap-IDS-205850815524371"
+            ],
+            "rationale": "The evidence supports a suspicious classification due to the Suricata detection, Zeek connection verification, and packet analysis. However, the ML model's inability to provide a score due to the single-packet unidirectional flow outside the training dataset suggests a need for further investigation."
+        },
+        "audit": {
+            "raw_llm_response": "{\n    \"incident_summary\": \"The investigation evidence indicates a SYN burst to destination port 443, which was detected by Suricata and verified by Zeek. The packet analysis confirms a concentrated SYN activity, and the ML model did not provide a score due to the single-packet unidirectional flow being outside the training coverage.\",\n    \"observations\": [\n        \"Suricata detection: LAB TCP SYN burst to destination port 443\",\n        \"Zeek S0 connection attempt with no observed reply\",\n        \"Packet capture measurements: 200 SYN packets across 200 source ports in 0.199 seconds\",\n        \"ML score unavailable or outside model coverage\"\n    ],\n    \"possible_explanations\": [\n        \"The observed SYN packets could be part of a legitimate connection attempt, possibly a web server or service probe.\",\n        \"The lack of a reply could be due to the service being down, a firewall blocking the connection, or a legitimate user's network configuration.\",\n        \"The single-packet unidirectional flow is outside the training dataset, which could be due to a unique or rare pattern not captured in the training data.\"\n    ],\n    \"machine_learning_interpretation\": \"The ML model did not provide a score because the observed pattern (single-packet unidirectional flow) was not found in the training dataset. This suggests that the model is not designed to handle such a specific scenario.\",\n    \"uncertainty\": [\n        \"The single-packet unidirectional flow could be a benign anomaly, such as a legitimate connection attempt that did not receive a reply.\",\n        \"The lack of a reply could be due to a legitimate service being down or a firewall blocking the connection.\",\n        \"The packet analysis does not provide enough context to definitively classify the traffic as malicious.\"\n    ],\n    \"recommendation\": \"analyst_review\",\n    \"recommended_steps\": [\n        \"Review the Suricata and Zeek logs for additional context.\",\n        \"Check the service status and network configurations to verify if the observed traffic is legitimate.\",\n        \"Consider expanding the packet capture to include more data points to potentially train a more comprehensive ML model.\"\n    ],\n    \"evidence_ids\": [\n        \"suricata-1000103-180\",\n        \"CvDICI1kfupNRomlOb\",\n        \"pcap-IDS-205850815524371\"\n    ],\n    \"rationale\": \"The evidence supports a suspicious classification due to the Suricata detection, Zeek connection verification, and packet analysis. However, the ML model's inability to provide a score due to the single-packet unidirectional flow outside the training dataset suggests a need for further investigation.\"\n}",
+            "validation_timestamp": "2026-12-11T08:04:30.758Z"
+        }
+    }
+}

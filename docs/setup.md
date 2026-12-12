@@ -15,6 +15,8 @@ python -m uvicorn security_api:app --host 127.0.0.1 --port 8000
 
 Keep the API running from the repository root. Install TShark and ensure `tshark` is available on PATH. Open `http://127.0.0.1:8000/docs` for the API interface.
 
+Open `http://127.0.0.1:8000/` for the investigation dashboard. It reads the saved JSON files in this repository's `reports/` folder. The dashboard provides read-only report and model-evaluation views. Execute investigations through the n8n workflow, then refresh the dashboard to see new reports saved by this API instance.
+
 ## Start Ollama and n8n
 
 Start Ollama and confirm `ollama list` includes `qwen2.5:3b`. Start n8n in Docker with access to the Mac through `host.docker.internal`, then import `workflow.json` in the n8n editor.

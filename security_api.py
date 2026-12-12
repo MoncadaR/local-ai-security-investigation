@@ -3,6 +3,8 @@ from pathlib import Path
 import joblib
 import pandas as pd
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 app = FastAPI(
@@ -12,6 +14,35 @@ app = FastAPI(
 
 model_path = Path(__file__).parent / "random_forest_pipeline.joblib"
 model = joblib.load(model_path)
+
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "web"), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(Path(__file__).parent / "web" / "index.html")
+
+
+@app.get("/reports")
+def list_reports():
+    reports_dir = Path(__file__).parent / "reports"
+    reports = []
+    for path in sorted(reports_dir.glob("investigation-*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            investigation = data.get("investigation", {})
+            reports.append({"filename": path.name, "report_id": data.get("report_id"),
+                            "generated_at": data.get("generated_at"), "investigation": investigation})
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {"reports": reports}
+
+
+@app.get("/model-evaluation")
+def model_evaluation():
+    path = Path(__file__).parent / "reports" / "ml-evaluation.json"
+    with path.open(encoding="utf-8") as file:
+        return json.load(file)
 
 
 class NetworkFlow(BaseModel):

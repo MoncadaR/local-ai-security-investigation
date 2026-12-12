@@ -90,6 +90,10 @@ Open `http://127.0.0.1:8000/docs` to inspect the API. Run the imported n8n workf
 
 Open `http://127.0.0.1:8000/` for the local dashboard. The interface displays saved investigations, evidence, decisions and the recorded model evaluation.
 
+The investigation report view groups source evidence, decision rationale, model assessment, local AI observations, uncertainty and recommended review steps. Original JSON records remain available in expandable sections. Use **Print / Save PDF** in a report for a printable view.
+
+The `docs/diagrams/` directory contains system architecture, evidence correlation, model assessment and decision-review diagrams.
+
 ## Repository Structure
 
 ```text

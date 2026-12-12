@@ -6,7 +6,7 @@ const intake = document.createElement('section');
 intake.id = 'intake';
 intake.className = 'view';
 intake.hidden = true;
-intake.innerHTML = `<div class="page-title"><div><div class="eyebrow"><span></span> NEW INVESTIGATION</div><h1>Import evidence<span>.</span></h1><p>Add Suricata EVE and Zeek connection logs from the same capture.</p></div></div><div class="model-panel intake-panel"><h2>Evidence files</h2><p>Select JSON-lines logs generated from an authorized capture. The resulting investigation is saved for analyst review.</p><form id="intake-form"><label>Investigation name<input name="name" required maxlength="120" placeholder="e.g. Lab network capture"></label><label>Suricata EVE JSON log<input name="suricata" type="file" accept=".json,.jsonl,.log" required></label><label>Zeek conn.log in JSON format<input name="zeek" type="file" accept=".json,.jsonl,.log" required></label><p class="subtle">This intake correlates log records. ML and AI analysis remain unassessed until run through a compatible workflow.</p><button class="primary" type="submit">Create investigation →</button><p id="intake-status" role="status"></p></form></div>`;
+intake.innerHTML = `<div class="page-title"><div><div class="eyebrow"><span></span> NEW INVESTIGATION</div><h1>Analyze evidence<span>.</span></h1><p>Add Suricata EVE and Zeek connection logs from the same capture.</p></div></div><div class="model-panel intake-panel"><h2>Evidence files</h2><p>Select JSON-lines logs generated from an authorized capture. n8n will apply the policy, request local AI analysis, validate the response and save a report.</p><form id="intake-form"><label>Investigation name<input name="name" required maxlength="120" placeholder="e.g. Lab network capture"></label><label>Suricata EVE JSON log<input name="suricata" type="file" accept=".json,.jsonl,.log" required></label><label>Zeek conn.log in JSON format<input name="zeek" type="file" accept=".json,.jsonl,.log" required></label><p class="subtle">ML is marked unassessed when compatible flow features are unavailable. Analysis may take a minute.</p><button class="primary" type="submit">Run investigation →</button><p id="intake-status" role="status"></p></form></div>`;
 document.querySelector('.content').insertBefore(intake, document.querySelector('footer'));
 const intakeButton = document.createElement('button');
 intakeButton.className = 'nav';
@@ -23,9 +23,9 @@ document.querySelector('#intake-form').addEventListener('submit', async event =>
   const form = event.currentTarget, status = $('#intake-status'), button = form.querySelector('button');
   const suricata = form.elements.suricata.files[0], zeek = form.elements.zeek.files[0];
   if (suricata.size > 5000000 || zeek.size > 5000000) { status.textContent = 'Each file must be 5 MB or smaller.'; return; }
-  button.disabled = true; status.textContent = 'Creating investigation…';
+  button.disabled = true; status.textContent = 'Running the n8n investigation and local AI analysis…';
   try {
-    const response = await fetch('/investigations/import', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:form.elements.name.value, suricata_log:await suricata.text(), zeek_log:await zeek.text()})});
+    const response = await fetch('/investigations/run', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:form.elements.name.value, suricata_log:await suricata.text(), zeek_log:await zeek.text()})});
     const data = await response.json();
     if (!response.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Could not import the files.');
     form.reset(); await load();

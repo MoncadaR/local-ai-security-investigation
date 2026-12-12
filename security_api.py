@@ -446,8 +446,7 @@ def parse_json_lines(text, label):
     return records
 
 
-@app.post("/investigations/import")
-def import_investigation(submission: EvidenceSubmission):
+def prepare_import(submission: EvidenceSubmission):
     suricata = parse_json_lines(submission.suricata_log, "Suricata log")
     zeek = parse_json_lines(submission.zeek_log, "Zeek log")
     if not all(isinstance(r.get("event_type"), str) for r in suricata):
@@ -498,4 +497,47 @@ def import_investigation(submission: EvidenceSubmission):
         "limitations": ["Direct log intake does not run the n8n workflow, Ollama or the ML model.",
                         "A zero-alert result does not establish that traffic is benign."]
     }
-    return save_report(investigation)
+    if alerts:
+        first = alerts[0]
+        investigation["suricata"] = {
+            "signature_id": first.get("alert", {}).get("signature_id"),
+            "signature": first.get("alert", {}).get("signature"),
+            "source_ip": first.get("src_ip"), "destination_ip": first.get("dest_ip")
+        }
+    investigation["correlation"] = {"verified": any(x["matching_connections"] == 1 for x in correlated)}
+    return investigation
+
+
+@app.post("/investigations/import")
+def import_investigation(submission: EvidenceSubmission):
+    return save_report(prepare_import(submission))
+
+
+@app.post("/investigations/run")
+def run_investigation(submission: EvidenceSubmission):
+    import urllib.error
+    import urllib.request
+
+    investigation = prepare_import(submission)
+    investigation["limitations"] = [
+        "The ML model was not run because compatible flow features were not extracted.",
+        "A zero-alert result does not establish that traffic is benign."
+    ]
+    url = os.environ.get("N8N_INTAKE_URL", "http://127.0.0.1:5678/webhook/security-investigation-intake")
+    token_file = Path(os.environ.get("N8N_INTAKE_TOKEN_FILE", Path(__file__).parent / ".intake-token"))
+    try:
+        token = token_file.read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="The n8n intake token is not configured.") from exc
+    if not token:
+        raise HTTPException(status_code=503, detail="The n8n intake token is empty.")
+    request = urllib.request.Request(url, data=json.dumps(investigation).encode("utf-8"),
+                                     headers={"Content-Type": "application/json", "X-Intake-Token": token}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            result = json.load(response)
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="The n8n investigation workflow is unavailable or failed. No completed report was returned.") from exc
+    if not isinstance(result, dict) or result.get("status") != "saved" or not result.get("report_id"):
+        raise HTTPException(status_code=502, detail="n8n did not return a saved report confirmation.")
+    return result

@@ -24,7 +24,9 @@ export SECURITY_REPORTS_DIR="$HOME/Documents/network-anomaly-lab/reports"
 python -m uvicorn security_api:app --host 127.0.0.1 --port 8001
 ```
 
-The dashboard's **New investigation** form accepts a Suricata EVE JSON-lines file and a Zeek `conn.log` in JSON format, each up to 5 MB. The files should come from the same authorized capture. This direct intake retains the alert and Zeek records in a saved report, matches alert connections using endpoints, ports, protocol and timestamps, and marks the result for review. It does not run Suricata, Zeek, n8n, Ollama, or the ML model, and no-alert imports are recorded as unclassified. Run the existing n8n workflow separately for its established fixed examples.
+The dashboard's **New investigation** form accepts a Suricata EVE JSON-lines file and a Zeek `conn.log` in JSON format, each up to 5 MB. The files should come from the same authorized capture. The API sends the prepared evidence to the n8n workflow `Dashboard Security Investigation Intake`, where policy, Qwen and validation run before the report is saved. The imported workflow requires a local intake token. The template `workflow-intake.json` contains a placeholder which must be replaced with a newly generated token before importing it into n8n. Save the same token in `.intake-token` in the repository root with owner-only permissions and publish the workflow. The token is excluded from Git. The intake webhook must be protected and n8n's network exposure restricted appropriately. The current instance has been configured locally.
+
+This workflow accepts pre-generated logs. It does not run Suricata or Zeek on an uploaded PCAP, extract compatible model features, or insert imported investigations into the original review data table. ML is marked unassessed and the report records that analyst review is required. The original n8n workflow continues to run its fixed examples separately.
 
 ## Start Ollama and n8n
 

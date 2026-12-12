@@ -86,7 +86,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn security_api:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000/docs` to inspect the API. Run the imported n8n workflow using its Manual trigger. Reports are saved in `reports/`.
+Open `http://127.0.0.1:8000/docs` to inspect the API. Use the combined workflow Manual trigger for the lab examples, or submit a capture in the dashboard. Reports are saved in `reports/`.
 
 Open `http://127.0.0.1:8000/` for the local dashboard. The interface displays saved investigations, evidence, decisions and the recorded model evaluation.
 

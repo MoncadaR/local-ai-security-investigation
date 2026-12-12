@@ -533,7 +533,7 @@ def run_n8n_investigation(investigation):
     import urllib.error
     import urllib.request
 
-    url = os.environ.get("N8N_INTAKE_URL", "http://127.0.0.1:5678/webhook/security-investigation-intake")
+    url = os.environ.get("N8N_INTAKE_URL", "http://127.0.0.1:5678/webhook/security-investigation-combined")
     token_file = Path(os.environ.get("N8N_INTAKE_TOKEN_FILE", Path(__file__).parent / ".intake-token"))
     try:
         token = token_file.read_text(encoding="utf-8").strip()

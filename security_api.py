@@ -446,9 +446,9 @@ def parse_json_lines(text, label):
     return records
 
 
-def prepare_import(submission: EvidenceSubmission):
+def prepare_import(submission: EvidenceSubmission, *, allow_empty_zeek=False):
     suricata = parse_json_lines(submission.suricata_log, "Suricata log")
-    zeek = parse_json_lines(submission.zeek_log, "Zeek log")
+    zeek = [] if allow_empty_zeek and not submission.zeek_log.strip() else parse_json_lines(submission.zeek_log, "Zeek log")
     if not all(isinstance(r.get("event_type"), str) for r in suricata):
         raise HTTPException(status_code=422, detail="Suricata records must include event_type")
     if not all(all(k in r for k in ("ts", "uid", "id.orig_h", "id.resp_h", "proto")) for r in zeek):
@@ -515,14 +515,18 @@ def import_investigation(submission: EvidenceSubmission):
 
 @app.post("/investigations/run")
 def run_investigation(submission: EvidenceSubmission):
-    import urllib.error
-    import urllib.request
-
     investigation = prepare_import(submission)
     investigation["limitations"] = [
         "The ML model was not run because compatible flow features were not extracted.",
         "A zero-alert result does not establish that traffic is benign."
     ]
+    return run_n8n_investigation(investigation)
+
+
+def run_n8n_investigation(investigation):
+    import urllib.error
+    import urllib.request
+
     url = os.environ.get("N8N_INTAKE_URL", "http://127.0.0.1:5678/webhook/security-investigation-intake")
     token_file = Path(os.environ.get("N8N_INTAKE_TOKEN_FILE", Path(__file__).parent / ".intake-token"))
     try:
@@ -537,7 +541,50 @@ def run_investigation(submission: EvidenceSubmission):
         with urllib.request.urlopen(request, timeout=180) as response:
             result = json.load(response)
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise HTTPException(status_code=503, detail="The n8n investigation workflow is unavailable or failed. No completed report was returned.") from exc
+        raise HTTPException(status_code=503, detail="The n8n investigation failed or timed out. A report may already have been saved; check the dashboard before retrying.") from exc
     if not isinstance(result, dict) or result.get("status") != "saved" or not result.get("report_id"):
         raise HTTPException(status_code=502, detail="n8n did not return a saved report confirmation.")
     return result
+
+
+class PcapSubmission(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    capture_base64: str = Field(min_length=1, max_length=35_000_000)
+
+
+@app.post("/investigations/pcap")
+def run_pcap_investigation(submission: PcapSubmission):
+    import base64
+    import binascii
+    import hashlib
+    from pcap_processing import ProcessingError, process_capture
+
+    try:
+        capture = base64.b64decode(submission.capture_base64, validate=True)
+        suricata_log, zeek_log, assessment = process_capture(capture, model)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid base64 capture.") from exc
+    except ProcessingError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    evidence_input = EvidenceSubmission.model_construct(name=submission.name,
+                                                         suricata_log=suricata_log,
+                                                         zeek_log=zeek_log)
+    investigation = prepare_import(evidence_input, allow_empty_zeek=True)
+    investigation["machine_learning"] = assessment
+    capture_dir = reports_directory / "captures"
+    capture_dir.mkdir(parents=True, exist_ok=True)
+    capture_name = f"{investigation['event_id']}.pcap"
+    try:
+        with (capture_dir / capture_name).open("xb") as file:
+            file.write(capture)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Could not save the original capture.") from exc
+    investigation["capture"] = {"filename": capture_name, "relative_path": f"captures/{capture_name}",
+                                "sha256": hashlib.sha256(capture).hexdigest(), "size_bytes": len(capture)}
+    investigation["limitations"] = [
+        "Experimental ML features require validation against CICFlowMeter and do not affect the policy.",
+        "Suricata uses the included lab rules, which cover only a limited set of patterns.",
+        "A zero-alert result does not establish that traffic is benign."
+    ]
+    return run_n8n_investigation(investigation)

@@ -106,7 +106,7 @@ Open `http://127.0.0.1:8000/` for the local dashboard. The interface displays sa
 
 ## Scope
 
-This educational lab processes fixed offline examples. Zeek and Suricata records are prepared beforehand. ML scores from CIC samples are independent of the SYN-burst capture. AI explanations require human verification. Firewall changes are not implemented. The review table holds pending records and does not provide an approval interface.
+This educational lab accepts authorized offline PCAPs as well as pre-generated logs. PCAP processing uses three lab-specific Suricata rules and scores up to 100 TCP flows using experimental TShark-derived features. Those scores are excluded from security decisions pending validation against CICFlowMeter. AI explanations require human verification. Firewall changes are not implemented. The review table holds pending records and does not provide an approval interface.
 
 Capture provenance is documented in [Suricata Lab](suricata-lab.md). The original CIC-IDS2017 dataset is not included.
 

@@ -41,3 +41,5 @@ Execute the workflow with its Manual trigger. The SYN-burst branch reads `eviden
 The included captures and saved logs are examples. See [Suricata lab](../suricata-lab.md) for fixture provenance. The full CIC-IDS2017 dataset is not included. The notebook's original dataset path must be updated before retraining. Fresh-install reproduction has not been verified.
 
 The dashboard webhook feeds the adapted original evidence, policy, Ollama, validation, report and review nodes in the combined workflow. Suricata, Zeek and PCAP-derived ML processing run in the API before n8n receives the investigation. The manual trigger retains the separate CIC evaluation and benign/protected-IP fixture tests; it is not used for dashboard uploads. Some original fixed-fixture nodes remain disconnected for reference.
+
+New investigation narratives use templates populated from recorded evidence and policy. Qwen responses are validated and retained as raw audit material, but model-written prose is not published as the report narrative. Earlier reports retain their original text. Automated checks do not guarantee every conclusion is correct.

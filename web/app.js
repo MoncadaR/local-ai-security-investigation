@@ -2,10 +2,43 @@ const state = { reports: [], selected: null };
 const $ = selector => document.querySelector(selector);
 const escapeHtml = value => String(value ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const displayDate = value => value ? new Date(value).toLocaleString(undefined, {dateStyle:"medium", timeStyle:"short"}) : "Date unavailable";
+const intake = document.createElement('section');
+intake.id = 'intake';
+intake.className = 'view';
+intake.hidden = true;
+intake.innerHTML = `<div class="page-title"><div><div class="eyebrow"><span></span> NEW INVESTIGATION</div><h1>Import evidence<span>.</span></h1><p>Add Suricata EVE and Zeek connection logs from the same capture.</p></div></div><div class="model-panel intake-panel"><h2>Evidence files</h2><p>Select JSON-lines logs generated from an authorized capture. The resulting investigation is saved for analyst review.</p><form id="intake-form"><label>Investigation name<input name="name" required maxlength="120" placeholder="e.g. Lab network capture"></label><label>Suricata EVE JSON log<input name="suricata" type="file" accept=".json,.jsonl,.log" required></label><label>Zeek conn.log in JSON format<input name="zeek" type="file" accept=".json,.jsonl,.log" required></label><p class="subtle">This intake correlates log records. ML and AI analysis remain unassessed until run through a compatible workflow.</p><button class="primary" type="submit">Create investigation →</button><p id="intake-status" role="status"></p></form></div>`;
+document.querySelector('.content').insertBefore(intake, document.querySelector('footer'));
+const intakeButton = document.createElement('button');
+intakeButton.className = 'nav';
+intakeButton.dataset.view = 'intake';
+intakeButton.innerHTML = '<span>＋</span> New investigation';
+document.querySelector('.sidebar-bottom').before(intakeButton);
+const addButton = document.createElement('button');
+addButton.className = 'primary';
+addButton.textContent = '+ New investigation';
+addButton.addEventListener('click', () => navigate('intake'));
+document.querySelector('#investigations .page-title').append(addButton);
+document.querySelector('#intake-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget, status = $('#intake-status'), button = form.querySelector('button');
+  const suricata = form.elements.suricata.files[0], zeek = form.elements.zeek.files[0];
+  if (suricata.size > 5000000 || zeek.size > 5000000) { status.textContent = 'Each file must be 5 MB or smaller.'; return; }
+  button.disabled = true; status.textContent = 'Creating investigation…';
+  try {
+    const response = await fetch('/investigations/import', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:form.elements.name.value, suricata_log:await suricata.text(), zeek_log:await zeek.text()})});
+    const data = await response.json();
+    if (!response.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Could not import the files.');
+    form.reset(); await load();
+    const index = state.reports.findIndex(report => report.report_id === data.report_id);
+    if (index >= 0) { state.selected=index; renderReports(); renderDetail(); navigate('investigations'); }
+    status.textContent = 'Investigation saved.';
+  } catch(error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+});
 function navigate(view) {
   document.querySelectorAll('.view').forEach(section => section.hidden = section.id !== view);
   document.querySelectorAll('.nav').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-  $('#crumb').textContent = view === 'model' ? 'MODEL EVALUATION' : view.toUpperCase();
+  $('#crumb').textContent = view === 'model' ? 'MODEL EVALUATION' : view === 'intake' ? 'NEW INVESTIGATION' : view.toUpperCase();
 }
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
 document.querySelectorAll('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));

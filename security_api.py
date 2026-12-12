@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 
 import joblib
 import pandas as pd
@@ -14,6 +15,7 @@ app = FastAPI(
 
 model_path = Path(__file__).parent / "random_forest_pipeline.joblib"
 model = joblib.load(model_path)
+reports_directory = Path(os.environ.get("SECURITY_REPORTS_DIR", Path(__file__).parent / "reports")).expanduser()
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "web"), name="static")
 
@@ -25,7 +27,7 @@ def dashboard():
 
 @app.get("/reports")
 def list_reports():
-    reports_dir = Path(__file__).parent / "reports"
+    reports_dir = reports_directory
     reports = []
     for path in sorted(reports_dir.glob("investigation-*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         try:
@@ -316,7 +318,7 @@ def save_report(report: dict):
             detail="Invalid firewall safety policy"
         )
 
-    reports_dir = Path(__file__).parent / "reports"
+    reports_dir = reports_directory
     reports_dir.mkdir(exist_ok=True)
 
     report_id = str(uuid4())
@@ -419,3 +421,81 @@ def investigate_benign():
         "total_zeek_connections": len(zeek_records),
         "investigations": investigations
     }
+
+
+class EvidenceSubmission(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    suricata_log: str = Field(min_length=1, max_length=5_000_000)
+    zeek_log: str = Field(min_length=1, max_length=5_000_000)
+
+
+def parse_json_lines(text, label):
+    records = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=422, detail=f"{label}, line {number}: invalid JSON") from exc
+        if not isinstance(record, dict):
+            raise HTTPException(status_code=422, detail=f"{label}, line {number}: expected a JSON object")
+        records.append(record)
+    if not records:
+        raise HTTPException(status_code=422, detail=f"{label} contains no records")
+    return records
+
+
+@app.post("/investigations/import")
+def import_investigation(submission: EvidenceSubmission):
+    suricata = parse_json_lines(submission.suricata_log, "Suricata log")
+    zeek = parse_json_lines(submission.zeek_log, "Zeek log")
+    if not all(isinstance(r.get("event_type"), str) for r in suricata):
+        raise HTTPException(status_code=422, detail="Suricata records must include event_type")
+    if not all(all(k in r for k in ("ts", "uid", "id.orig_h", "id.resp_h", "proto")) for r in zeek):
+        raise HTTPException(status_code=422, detail="Zeek records must be JSON connection records with ts, uid, endpoints, and proto")
+
+    alerts = [r for r in suricata if r.get("event_type") == "alert"]
+    evidence = []
+    correlated = []
+    for index, alert in enumerate(alerts, 1):
+        signature = alert.get("alert", {})
+        evidence.append({"id": f"suricata-alert-{index}", "source": "suricata.alert",
+                         "summary": signature.get("signature", "Suricata alert"), "record": alert})
+        try:
+            ts = datetime.fromisoformat(alert["timestamp"]).timestamp()
+            if alert.get("src_port") is None or alert.get("dest_port") is None:
+                raise ValueError("Alert has no transport ports")
+            matches = [z for z in zeek if z.get("id.orig_h") == alert.get("src_ip")
+                       and z.get("id.resp_h") == alert.get("dest_ip")
+                       and z.get("id.orig_p") == alert.get("src_port")
+                       and z.get("id.resp_p") == alert.get("dest_port")
+                       and str(z.get("proto", "")).lower() == str(alert.get("proto", "")).lower()
+                       and abs(float(z["ts"]) - ts) <= 0.001]
+        except (KeyError, TypeError, ValueError):
+            matches = []
+        correlated.append({"alert_id": f"suricata-alert-{index}", "matching_connections": len(matches),
+                           "zeek_ids": [z["uid"] for z in matches]})
+    for index, flow in enumerate((r for r in suricata if r.get("event_type") == "flow"), 1):
+        evidence.append({"id": f"suricata-flow-{index}", "source": "suricata.flow",
+                         "summary": f"{flow.get('src_ip', '?')} → {flow.get('dest_ip', '?')} ({flow.get('proto', '?')})",
+                         "record": flow})
+    for connection in zeek:
+        evidence.append({"id": str(connection["uid"]), "source": "zeek.conn",
+                         "summary": f"{connection.get('id.orig_h')} → {connection.get('id.resp_h')} ({connection.get('proto')})",
+                         "record": connection})
+
+    submission_id = str(uuid4())
+    investigation = {
+        "event_id": f"IMPORT-{submission_id}", "timestamp": datetime.now(timezone.utc).isoformat(),
+        "source": submission.name, "suricata_alert_count": len(alerts), "zeek_connection_count": len(zeek),
+        "correlations": correlated, "evidence": evidence,
+        "machine_learning": {"status": "not_assessed", "reason": "Compatible flow features have not been extracted."},
+        "decision": {"classification": "suspicious" if alerts else "unclassified",
+                     "reasons": ["Imported logs require analyst review."],
+                     "review_required": True, "route": "analyst_review", "firewall_change_permitted": False},
+        "llm_validation": {"status": "not_run"}, "ai_analysis": None,
+        "limitations": ["Direct log intake does not run the n8n workflow, Ollama or the ML model.",
+                        "A zero-alert result does not establish that traffic is benign."]
+    }
+    return save_report(investigation)

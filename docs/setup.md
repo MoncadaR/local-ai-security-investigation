@@ -15,7 +15,16 @@ python -m uvicorn security_api:app --host 127.0.0.1 --port 8000
 
 Keep the API running from the repository root. Install TShark and ensure `tshark` is available on PATH. Open `http://127.0.0.1:8000/docs` for the API interface.
 
-Open `http://127.0.0.1:8000/` for the investigation dashboard. It reads the saved JSON files in this repository's `reports/` folder. The dashboard provides read-only report and model-evaluation views. Execute investigations through the n8n workflow, then refresh the dashboard to see new reports saved by this API instance.
+Open `http://127.0.0.1:8000/` for the investigation dashboard. By default it reads and writes saved JSON files in this repository's `reports/` folder. Refresh the dashboard to see new reports saved by this API instance.
+
+To share reports with an existing API instance, set `SECURITY_REPORTS_DIR` to the same absolute report directory before starting this API. For example, on the original lab Mac:
+
+```bash
+export SECURITY_REPORTS_DIR="$HOME/Documents/network-anomaly-lab/reports"
+python -m uvicorn security_api:app --host 127.0.0.1 --port 8001
+```
+
+The dashboard's **New investigation** form accepts a Suricata EVE JSON-lines file and a Zeek `conn.log` in JSON format, each up to 5 MB. The files should come from the same authorized capture. This direct intake retains the alert and Zeek records in a saved report, matches alert connections using endpoints, ports, protocol and timestamps, and marks the result for review. It does not run Suricata, Zeek, n8n, Ollama, or the ML model, and no-alert imports are recorded as unclassified. Run the existing n8n workflow separately for its established fixed examples.
 
 ## Start Ollama and n8n
 

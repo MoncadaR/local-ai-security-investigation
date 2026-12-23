@@ -7,3 +7,7 @@
 @media print{body{background:#fff}.sidebar,header,.page-title,.report-list,footer,.report-actions{display:none!important}.content{padding:0;max-width:none}.investigation-layout{display:block}.detail:not(.empty){border:0;overflow:visible}.report-columns{grid-template-columns:minmax(0,1fr) 220px;gap:22px}.report-section,.report-side-card,.report-summary,.report-facts{break-inside:avoid}.evidence-group-body{max-height:none;overflow:visible}.report-raw{display:none}.report-topline{padding-top:0}.report-end{background:#fff}.report-classification,.report-summary,.report-side-card{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .report-list{max-height:calc(100vh - 48px);overflow:auto}@media(max-width:900px){.report-list{max-height:260px}.detail{scroll-margin-top:16px}}
 .badge.badge-clear{background:#eaf6ed;color:#39714c!important}
+
+/* Keep the less common log-import path available without distracting from PCAP intake. */
+.advanced-intake > summary { cursor: pointer; color: #397b58; font-weight: 700; }
+.advanced-intake[open] > summary { margin-bottom: 1.25rem; }

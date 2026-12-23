@@ -37,27 +37,27 @@ This project assembles network security observations into an investigation with 
 ## Architecture
 
 ```mermaid
-flowchart TD
-    M([Manual trigger]) --> IDS[Security investigation]
-    M --> ML[ML evaluation]
-    M --> B[Benign and protected-IP tests]
-    P[Offline PCAP] --> S[Suricata logs]
-    P --> Z[Zeek logs]
-    S --> A[FastAPI correlation]
-    Z --> A
-    IDS --> A
-    A --> T[TShark traffic measurements]
-    T --> C[ML compatibility assessment]
-    C --> D[Deterministic decision policy]
-    D --> O[Ollama and Qwen]
-    O --> V[Validate recommendation and evidence IDs]
-    V --> R[Saved JSON investigation]
-    V --> Q[Pending analyst review in n8n]
-    ML --> F[Random Forest predictions]
-    F --> E[Compare with held-out labels]
-    E --> L[Local AI evaluation]
-    B --> BR[Saved benign test report]
+flowchart LR
+    U[Dashboard: upload authorized PCAP] --> A[FastAPI application]
+    A --> S[Suricata in Lima VM]
+    A --> Z[Zeek connection logs]
+    A --> T[TShark flow features]
+    T --> ML[Random Forest: experimental scores]
+    S --> E[Prepare and correlate evidence]
+    Z --> E
+    ML --> E
+    E --> W[n8n dashboard webhook]
+    W --> P[Decision policy]
+    P --> Q[Local Qwen via Ollama]
+    Q --> V[Validate response]
+    V --> R[Save structured report]
+    R --> D{Review required?}
+    D -->|Yes| H[Pending review entry]
+    D -->|No| N[Record without review]
+    R --> UI[Dashboard: evidence and report]
 ```
+
+Suricata, Zeek and the PCAP ML assessment run in the application before n8n receives the evidence. The combined workflow also contains separate manual test branches.
 
 ---
 
@@ -83,14 +83,14 @@ The lab was run on macOS using Python 3.14.2, n8n in Docker, Ollama, Zeek, TShar
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m uvicorn security_api:app --host 127.0.0.1 --port 8000
+python -m uvicorn security_api:app --host 127.0.0.1 --port 8001
 ```
 
-Open `http://127.0.0.1:8000/docs` to inspect the API. Use the combined workflow Manual trigger for the lab examples, or submit a capture in the dashboard. Reports are saved in `reports/`.
+Open `http://127.0.0.1:8001/docs` to inspect the API. Use the combined workflow Manual trigger for the lab examples, or submit a capture in the dashboard. Reports are saved in `reports/`.
 
-Open `http://127.0.0.1:8000/` for the local dashboard. The interface displays saved investigations, evidence, decisions and the recorded model evaluation.
+Open `http://127.0.0.1:8001/` for the local dashboard. The interface displays saved investigations, evidence, decisions and the recorded model evaluation.
 
-The investigation report view groups source evidence, decision rationale, model assessment, local AI observations, uncertainty and recommended review steps. Original JSON records remain available in expandable sections. Use **Print / Save PDF** in a report for a printable view.
+The investigation report view groups source evidence, decision rationale, model assessment, evidence-based narrative, uncertainty and recommended review steps. The original model response is retained separately as unverified audit material. Original JSON records remain available in expandable sections. Use **Print / Save PDF** in a report for a printable view.
 
 The `docs/diagrams/` directory contains system architecture, evidence correlation, model assessment and decision-review diagrams.
 
@@ -98,7 +98,8 @@ The `docs/diagrams/` directory contains system architecture, evidence correlatio
 
 ```text
 ├── security_api.py                Local investigation API
-├── workflow.json                  Exported n8n workflow
+├── workflow-combined.json        Dashboard and manual test workflow
+├── workflow.json                  Earlier exported workflow
 ├── random_forest_pipeline.joblib  Trained classifier
 ├── network_anomaly_detection.ipynb
 ├── evidence/                      PCAPs and pre-generated logs

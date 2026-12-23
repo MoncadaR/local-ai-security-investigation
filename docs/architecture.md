@@ -1,32 +1,28 @@
 # System architecture
 
 ```mermaid
-flowchart TD
-    M([Manual trigger]) --> I[Security evidence]
-    M --> F[CIC held-out flows]
-    M --> B[Benign ICMP evidence]
-    I --> C[Correlate Suricata alert and Zeek connection]
-    C --> T[TShark capture measurements]
-    T --> K[ML compatibility assessment]
-    K --> P[Decision policy]
-    P --> O[Ollama Qwen analysis]
-    O --> V[Validate JSON, action and evidence IDs]
+flowchart LR
+    U[Dashboard: authorized PCAP] --> A[FastAPI application]
+    A --> S[Suricata in Lima VM]
+    A --> Z[Zeek connection records]
+    A --> T[TShark TCP flow features]
+    T --> RF[Random Forest: experimental scores]
+    S --> E[Prepare and correlate evidence]
+    Z --> E
+    RF --> E
+    E --> W[n8n dashboard webhook]
+    W --> P[Decision policy]
+    P --> Q[Qwen 2.5 3B via local Ollama]
+    Q --> V[Validate response]
     V --> R[Save investigation JSON]
-    V --> IF{Review required?}
-    IF -- yes --> H[Prepare pending review]
-    H --> X{Event already in table?}
-    X -- no --> DB[Insert review row]
-    X -- yes --> N[Suppress duplicate insertion]
-    F --> RF[Random Forest prediction]
-    RF --> EV[Compare prediction with labels]
-    EV --> Q[Qwen review]
-    Q --> OUT[Prepare evaluation output]
-    B --> BC[Correlate ICMP flow]
-    BC --> BP[Test decision policy]
-    BP --> BS[Save benign test report]
-    BC --> SP[Synthetic protected-IP test]
+    R --> IF{Review required?}
+    IF -- yes --> H[Insert pending review row]
+    IF -- no --> N[Return saved result]
+    R --> UI[Dashboard report and source records]
 ```
 
-Suricata and Zeek records are generated before execution. The ML evaluation uses independent CIC-IDS2017 records. The matched SYN connection has no model prediction, and the system records that limitation. The review table retains pending records. The saved report and review queue are separate outputs.
+The application processes the uploaded capture using Suricata, Zeek and TShark before sending prepared evidence to n8n. Suricata runs in the Lima VM; Zeek, TShark and the API run on the Mac. The original capture and report are retained locally. The dashboard path calls n8n through an authenticated webhook, but the API itself does not provide general authentication and is intended for a trusted local environment.
 
-The API serves `/health`, `/predict`, `/investigate`, `/traffic-analysis`, `/ml-assessment`, `/investigate-benign` and `/save-report`. The traffic analysis endpoint invokes TShark and expects the project folder as the working directory.
+The model scores up to 100 TCP flows using approximate features that have not been validated against CICFlowMeter; the policy excludes these scores. Qwen's original response is retained as unverified audit material. New report narratives are generated from recorded evidence and policy. The review table holds pending entries; it is not an approval interface and the workflow does not change firewall rules.
+
+The Manual trigger runs separate fixed-example ML and policy tests. Earlier fixed-endpoint and duplicate-check nodes are disconnected. The dashboard path creates a new event ID for each upload and does not deduplicate review rows. See [setup](setup.md) for installation limitations and [evaluation](evaluation.md) for test results.
